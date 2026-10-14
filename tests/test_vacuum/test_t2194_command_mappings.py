@@ -85,3 +85,8 @@ def test_t2194_model_has_commands(mock_t2194_robovac) -> None:
     assert RobovacCommand.LOCATE in commands
     assert RobovacCommand.BATTERY in commands
     assert RobovacCommand.ERROR in commands
+
+
+def test_t2194_return_home_sends_boolean(mock_t2194_robovac) -> None:
+    """RETURN_HOME must send the boolean {"return": True} payload."""
+    assert mock_t2194_robovac.getRoboVacCommandValue(RobovacCommand.RETURN_HOME, "return") is True
