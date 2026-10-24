@@ -80,3 +80,12 @@ async def test_running_with_auto_mode_reports_cleaning(mock_t2194_robovac, t2194
         entity._attr_error_code = 0
         entity._attr_mode = "auto"
         assert entity.activity == VacuumActivity.CLEANING
+
+
+@pytest.mark.asyncio
+async def test_extra_state_attributes_exposes_raw_tuya_state(mock_t2194_robovac, t2194_config) -> None:
+    """extra_state_attributes echoes the raw tuya state under raw_tuya_state."""
+    with patch("custom_components.robovac.vacuum.RoboVac", return_value=mock_t2194_robovac):
+        entity = RoboVacEntity(t2194_config)
+        entity._attr_tuya_state = "Sleeping"
+        assert entity.extra_state_attributes["raw_tuya_state"] == "Sleeping"
