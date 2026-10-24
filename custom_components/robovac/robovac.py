@@ -235,11 +235,24 @@ class RoboVac(TuyaDevice):
             cmd = command_name if isinstance(command_name, RobovacCommand) else RobovacCommand(command_name)
             values = self._get_command_values(cmd)
 
-            if values is not None and value in values:
-                mapped = values[value]
-                if isinstance(mapped, bool):
-                    return mapped
-                return str(mapped)
+            if values is not None:
+                mapped = case_insensitive_lookup(values, value)
+                if mapped is not None:
+                    if isinstance(mapped, bool):
+                        return mapped
+                    return str(mapped)
+
+                # Only warn when a values map exists but nothing matched
+                if isinstance(values, dict):
+                    _LOGGER.warning(
+                        "Command %s with value %r (type: %s) not found for model %s. "
+                        "Available keys: %r",
+                        command_name,
+                        value,
+                        type(value).__name__,
+                        self.model_code,
+                        list(values.keys()),
+                    )
 
         except (ValueError, KeyError):
             pass
