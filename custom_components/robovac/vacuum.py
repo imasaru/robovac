@@ -1186,19 +1186,16 @@ class RoboVacEntity(StateVacuumEntity):
         else:
             self._attr_mode = ""
 
-        # Update fan speed attribute
-        self._attr_fan_speed = fan_speed if fan_speed is not None else ""
-
-        # Format fan speed for display
-        if isinstance(self.fan_speed, str):
-            if self.fan_speed == "No_suction":
-                self._attr_fan_speed = "No Suction"
-            elif self.fan_speed == "Boost_IQ":
-                self._attr_fan_speed = "Boost IQ"
-            elif self.fan_speed == "Quiet":
-                self._attr_fan_speed = (
-                    "Pure" if "Pure" in self._attr_fan_speed_list else "Quiet"
-                )
+        # Update fan speed attribute: translate the raw FAN_SPEED DPS value
+        # through the model's command mapping, then normalize the display name
+        # the same way getFanSpeeds() builds fan_speed_list so the value stays a
+        # valid member of that list (e.g. "Boost Iq" -> "Boost IQ").
+        if fan_speed is not None and self.vacuum is not None:
+            self._attr_fan_speed = self.vacuum.getRoboVacHumanReadableValue(
+                RobovacCommand.FAN_SPEED, fan_speed
+            ).replace("_", " ").title().replace(" Iq", " IQ")
+        else:
+            self._attr_fan_speed = ""
 
     def _update_cleaning_stats(self) -> None:
         """Update cleaning statistics and settings attributes.
