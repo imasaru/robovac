@@ -609,7 +609,12 @@ class RoboVacEntity(StateVacuumEntity):
                     self._attr_tuya_state,
                 )
                 return return_progress_activity
-            if activity == VacuumActivity.IDLE and mode_activity not in (None, VacuumActivity.IDLE):
+            if (
+                activity == VacuumActivity.IDLE
+                and mode_activity not in (None, VacuumActivity.IDLE)
+                and self._attr_tuya_state
+                not in ["Standby", "Sleeping", "Idle", "Recharge needed"]
+            ):
                 _LOGGER.debug(
                     "Using mode activity %s over idle status %s",
                     mode_activity,
@@ -669,6 +674,7 @@ class RoboVacEntity(StateVacuumEntity):
     def extra_state_attributes(self) -> dict[str, Any]:
         """Return the device-specific state attributes of this vacuum."""
         data: dict[str, Any] = {}
+        data["raw_tuya_state"] = self._attr_tuya_state
 
         error_code = self._attr_error_code
         if _is_error_code(error_code) and error_code is not None:
