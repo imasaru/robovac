@@ -27,6 +27,10 @@ class T2194(RobovacModelDetails):
         | RoboVacEntityFeature.MAP
         | RoboVacEntityFeature.CONSUMABLES
     )
+    # L35 Hybrid drives real suction via DPS 112 (a base64 clean-level blob),
+    # not the echoed FAN_SPEED DPS (130). The vacuum.py entity gates its
+    # clean-level handling on this attribute; models without it use 130.
+    clean_level_dps = 112
     commands = {
         RobovacCommand.START_PAUSE: {
             "code": 2,

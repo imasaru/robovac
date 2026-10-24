@@ -63,6 +63,7 @@ from .const import (
     REFRESH_RATE,
     TIMEOUT,
 )
+from .dps112 import decode_clean_level, encode_clean_level
 from .errors import getErrorMessage
 from .eufywebapi import EufyLogon
 from .proto_decode import (
@@ -1194,6 +1195,19 @@ class RoboVacEntity(StateVacuumEntity):
         else:
             self._attr_mode = ""
 
+        # L35 Hybrid (T2194): real suction is DPS 112, and the FAN_SPEED DPS
+        # (130) is only echoed by the device. When a clean-level blob is
+        # present, derive the fan speed from it instead of the echoed value.
+        if self.vacuum is not None:
+            clean_level_dps = getattr(self.vacuum.model_details, "clean_level_dps", None)
+            if isinstance(clean_level_dps, int):
+                clean_raw = self.tuyastatus.get(str(clean_level_dps))
+                if clean_raw is not None:
+                    level = decode_clean_level(str(clean_raw))
+                    if level is not None:
+                        self._attr_fan_speed = level.replace("_", " ").title().replace(" Iq", " IQ")
+                        return
+
         # Update fan speed attribute: translate the raw FAN_SPEED DPS value
         # through the model's command mapping, then normalize the display name
         # the same way getFanSpeeds() builds fan_speed_list so the value stays a
@@ -1684,11 +1698,25 @@ class RoboVacEntity(StateVacuumEntity):
 
         _LOGGER.debug("Normalized Fan Speed: %s", normalized_fan_speed)
 
-        await self.vacuum.async_set({
-            self.get_dps_code("FAN_SPEED"): self.vacuum.getRoboVacCommandValue(
+        # L35 Hybrid (T2194): real suction is DPS 112, and the FAN_SPEED DPS
+        # (130) is only echoed by the device. Translate the requested speed to
+        # a clean level and write DPS 112, preserving the device's other
+        # entries from the last reported blob when available.
+        clean_level_dps = getattr(self.vacuum.model_details, "clean_level_dps", None)
+        if isinstance(clean_level_dps, int):
+            level = str(self.vacuum.getRoboVacCommandValue(
                 RobovacCommand.FAN_SPEED, normalized_fan_speed
+            ))
+            last_b64 = self.tuyastatus.get(str(clean_level_dps)) if self.tuyastatus else None
+            await self.vacuum.async_set(
+                {str(clean_level_dps): encode_clean_level(level, last_b64)}
             )
-        })
+        else:
+            await self.vacuum.async_set({
+                self.get_dps_code("FAN_SPEED"): self.vacuum.getRoboVacCommandValue(
+                    RobovacCommand.FAN_SPEED, normalized_fan_speed
+                )
+            })
         self.update_entity_values()
         if self.hass:
             self.async_write_ha_state()
