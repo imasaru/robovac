@@ -600,7 +600,12 @@ class RoboVacEntity(StateVacuumEntity):
                     self._attr_tuya_state,
                 )
                 return return_progress_activity
-            if activity == VacuumActivity.IDLE and mode_activity not in (None, VacuumActivity.IDLE):
+            if (
+                activity == VacuumActivity.IDLE
+                and mode_activity not in (None, VacuumActivity.IDLE)
+                and self._attr_tuya_state
+                not in ["Standby", "Sleeping", "Idle", "Recharge needed"]
+            ):
                 _LOGGER.debug(
                     "Using mode activity %s over idle status %s",
                     mode_activity,
