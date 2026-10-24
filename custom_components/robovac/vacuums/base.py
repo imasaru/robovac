@@ -78,3 +78,7 @@ class RobovacModelDetails(Protocol):
     commands: Dict[RobovacCommand, Any]
     dps_codes: Dict[str, str] = {}  # Optional model-specific DPS codes
     activity_mapping: Dict[str, VacuumActivity] | None = None
+    # When True, a CLEANING translation (status 'Running') is reported as
+    # PAUSED while the START_PAUSE DPS reads False (device paused via the
+    # start/pause toggle). Only set by models with this quirk (e.g. T2194).
+    pause_from_start_dps: bool = False

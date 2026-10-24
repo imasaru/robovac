@@ -162,7 +162,8 @@ async def test_t2080a_command_payloads(mock_vacuum_data) -> None:
 
     robovac.async_set.reset_mock()
     await entity.async_stop()
-    robovac.async_set.assert_awaited_once_with({"160": False})
+    # Stop restores the return-to-base behaviour (not a pause payload).
+    robovac.async_set.assert_awaited_once_with({"101": "return"})
 
     robovac.async_set.reset_mock()
     robovac._dps = {}

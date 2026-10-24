@@ -622,6 +622,21 @@ class RoboVacEntity(StateVacuumEntity):
                 )
                 return mode_activity
             if activity is not None:
+                # Some models (e.g. T2194) report DPS 2 (START_PAUSE) = False
+                # while paused, yet the status DPS keeps reading 'Running', so
+                # the mapping alone would report CLEANING. For those models,
+                # translate CLEANING to PAUSED when START_PAUSE is False. This
+                # only affects the CLEANING translation; docked/charging/
+                # returning/idle/sleep states are never overridden.
+                if (
+                    activity == VacuumActivity.CLEANING
+                    and self._pause_from_start_dps()
+                ):
+                    _LOGGER.debug(
+                        "START_PAUSE is False with status %s - reporting paused instead of cleaning",
+                        self._attr_tuya_state,
+                    )
+                    return VacuumActivity.PAUSED
                 _LOGGER.debug(
                     "Used activity mapping, changing status %s to activity %s",
                     self._attr_tuya_state,
@@ -1588,6 +1603,22 @@ class RoboVacEntity(StateVacuumEntity):
         else:
             await self.vacuum.async_set({locate_code: True})
 
+    def _pause_from_start_dps(self) -> bool:
+        """Return True if this model flags START_PAUSE-based pause detection.
+
+        Models with ``pause_from_start_dps = True`` (e.g. T2194) report the
+        START_PAUSE DPS as False while paused even though the status DPS keeps
+        reading 'Running'. Returns False when the vacuum is unavailable or the
+        model does not opt in.
+        """
+        if self.vacuum is None:
+            return False
+        if getattr(self.vacuum.model_details, "pause_from_start_dps", False) is not True:
+            return False
+        if self.tuyastatus is None:
+            return False
+        return self.tuyastatus.get(self.get_dps_code("START_PAUSE")) is False
+
     async def async_return_to_base(self, **kwargs: Any) -> None:
         """Set the vacuum cleaner to return to the dock.
 
@@ -1671,7 +1702,7 @@ class RoboVacEntity(StateVacuumEntity):
         Args:
             **kwargs: Additional arguments passed from Home Assistant.
         """
-        await self.async_pause(**kwargs)
+        await self.async_return_to_base()
 
     async def async_clean_spot(self, **kwargs: Any) -> None:
         """Perform a spot clean.

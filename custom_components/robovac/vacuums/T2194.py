@@ -13,7 +13,6 @@ class T2194(RobovacModelDetails):
         | VacuumEntityFeature.SEND_COMMAND
         | VacuumEntityFeature.START
         | VacuumEntityFeature.STATE
-        | VacuumEntityFeature.STOP
         | VacuumEntityFeature.MAP
     )
     robovac_features = (
@@ -27,6 +26,10 @@ class T2194(RobovacModelDetails):
         | RoboVacEntityFeature.MAP
         | RoboVacEntityFeature.CONSUMABLES
     )
+    # L35 reports DPS 2 (START_PAUSE) = False while paused, yet DPS 15 keeps
+    # reading 'Running', so HA would show CLEANING. Flag drives the
+    # CLEANING->PAUSED override in vacuum.py.
+    pause_from_start_dps = True
     # L35 Hybrid drives real suction via DPS 112 (a base64 clean-level blob),
     # not the echoed FAN_SPEED DPS (130). The vacuum.py entity gates its
     # clean-level handling on this attribute; models without it use 130.
