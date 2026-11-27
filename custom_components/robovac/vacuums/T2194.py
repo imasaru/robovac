@@ -13,6 +13,7 @@ class T2194(RobovacModelDetails):
         | VacuumEntityFeature.SEND_COMMAND
         | VacuumEntityFeature.START
         | VacuumEntityFeature.STATE
+        | VacuumEntityFeature.STOP
         | VacuumEntityFeature.MAP
     )
     robovac_features = (

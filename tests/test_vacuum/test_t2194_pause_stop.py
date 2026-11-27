@@ -1,10 +1,11 @@
-"""Tests for T2194 (L35 Hybrid) pause-from-start-DPS and stop-restore behaviour.
+"""Tests for T2194 (L35 Hybrid) pause-from-start-DPS and stop behaviour.
 
 The L35 reports DPS 2 (START_PAUSE) = False while paused, yet DPS 15 keeps
 reading 'Running', so the activity mapping alone would report CLEANING. These
 tests cover the CLEANING->PAUSED override, that non-cleaning states are never
-affected, that other models are unchanged, and that stop restores the old
-return-to-base behaviour with STOP removed from the feature set.
+affected, that other models are unchanged, and that stop follows upstream
+behaviour: STOP is advertised and async_stop pauses instead of returning to
+base.
 """
 
 from unittest.mock import MagicMock, patch
@@ -190,9 +191,9 @@ async def test_other_model_unaffected(
 
 
 @pytest.mark.asyncio
-async def test_t2194_features_have_no_stop() -> None:
-    """T2194's Home Assistant feature set must not include STOP."""
-    assert VacuumEntityFeature.STOP not in T2194.homeassistant_features
+async def test_t2194_features_include_stop() -> None:
+    """T2194's Home Assistant feature set must include STOP (upstream behaviour)."""
+    assert VacuumEntityFeature.STOP in T2194.homeassistant_features
     # And it must keep the required controls.
     for feature in (
         VacuumEntityFeature.RETURN_HOME,
@@ -203,13 +204,13 @@ async def test_t2194_features_have_no_stop() -> None:
 
 
 @pytest.mark.asyncio
-async def test_t2194_entity_features_have_no_stop(
+async def test_t2194_entity_features_include_stop(
     mock_t2194_robovac, t2194_config
 ) -> None:
-    """The entity's supported features must not include STOP."""
+    """The entity's supported features must include STOP."""
     with patch("custom_components.robovac.vacuum.RoboVac", return_value=mock_t2194_robovac):
         entity = RoboVacEntity(t2194_config)
-        assert VacuumEntityFeature.STOP not in entity.supported_features
+        assert VacuumEntityFeature.STOP in entity.supported_features
         for feature in (
             VacuumEntityFeature.RETURN_HOME,
             VacuumEntityFeature.PAUSE,
@@ -219,14 +220,14 @@ async def test_t2194_entity_features_have_no_stop(
 
 
 @pytest.mark.asyncio
-async def test_async_stop_calls_return_to_base(
+async def test_async_stop_calls_pause(
     mock_t2194_robovac, t2194_config
 ) -> None:
-    """async_stop must restore the return-to-base behaviour (not pause)."""
+    """async_stop must pause (upstream #538), not return to base."""
     with patch("custom_components.robovac.vacuum.RoboVac", return_value=mock_t2194_robovac):
         entity = RoboVacEntity(t2194_config)
         with patch.object(entity, "async_return_to_base") as mock_return:
             with patch.object(entity, "async_pause") as mock_pause:
                 await entity.async_stop()
-                mock_return.assert_awaited_once_with()
-                mock_pause.assert_not_awaited()
+                mock_pause.assert_awaited_once_with()
+                mock_return.assert_not_awaited()
